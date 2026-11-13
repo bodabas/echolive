@@ -1,0 +1,6 @@
+@EchoLive.Api_HostAddress = http://localhost:5122
+
+GET {{EchoLive.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
