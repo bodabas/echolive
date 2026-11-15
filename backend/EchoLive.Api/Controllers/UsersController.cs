@@ -2,6 +2,8 @@ using System.Security.Claims;
 using EchoLive.Api.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using EchoLive.Api.Extensions;
+using Microsoft.EntityFrameworkCore;
 
 namespace EchoLive.Api.Controllers;
 
@@ -20,7 +22,7 @@ public class UsersController : ControllerBase
     [HttpGet("me")]
     public async Task<IActionResult> GetMe()
     {
-        var userId=int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var userId = User.GetUserId();
 
         var user=await _db.Users.FindAsync(userId);
 
@@ -36,5 +38,33 @@ public class UsersController : ControllerBase
             user.Email,
             user.ProfileImage
         });
+    }
+
+    [Authorize]
+    [HttpGet]
+    public async Task<IActionResult> Search([FromQuery] string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search) || search.Length < 2)
+        {
+            return Ok(Array.Empty<object>());
+        }
+
+        var myId=User.GetUserId();
+
+        var users=await _db.Users
+            .Where(u=>u.Id!=myId && u.IsActive && EF.Functions.ILike(u.Username,$"%{search}%"))
+            .OrderBy(u=>u.Username)
+            .Take(20)
+            .Select(u=>new{
+                u.Id,
+                u.Username,
+                u.ProfileImage
+            })
+            .ToListAsync();
+
+        return Ok(users);
+
+        // Implementation for searching users
+        return Ok(Array.Empty<object>());
     }
 }
