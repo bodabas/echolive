@@ -6,6 +6,7 @@ import './ChatPage.css';
 import MessagePanel from '../components/MessagePanel';
 import UserSearch from '../components/UserSearch';
 import * as signalR from '@microsoft/signalr';
+import CreateGroupForm from '../components/CreateGroupForm';
 
 
 export default function ChatPage(){
@@ -14,6 +15,7 @@ export default function ChatPage(){
     const [selectedId, setSelectedId]=useState(null);
     const [connection, setConnection] = useState(null);
     const [onlineUsers, setOnlineUsers] = useState(new Set());
+    const [showGroupForm, setShowGroupForm] = useState(false);
 
     function loadConversations(){
         client.get('/conversations').then((res)=>setConversations(res.data));
@@ -37,6 +39,7 @@ export default function ChatPage(){
 
         conn.on('ReceiveMessage',()=>loadConversations());
         conn.on('MessagesRead', () => loadConversations());
+        conn.on('ConversationCreated', () => loadConversations());
 
 
         function refreshOnline(){
@@ -72,10 +75,20 @@ export default function ChatPage(){
         <div className="chat-layout">
             <aside className="sidebar">
                 <div className="sidebar-header">
-                    <strong>{user.username}</strong>
-                    <button onClick={logout}>Çıkış</button>
+                    <strong>{user.username}</strong>                   
+                    <div>
+                        <button onClick={() => setShowGroupForm(true)}>Yeni grup</button>
+                        <button onClick={logout}>Çıkış</button>
+                    </div>                   
                 </div>
-                <UserSearch onConversationStarted={handleConversationStarted}/>
+                {showGroupForm ? (
+                    <CreateGroupForm
+                        onCreated={(id) => { setShowGroupForm(false); handleConversationStarted(id); }}
+                        onCancel={() => setShowGroupForm(false)}
+                    />
+                ) : (
+                    <UserSearch onConversationStarted={handleConversationStarted} />
+                )}
                 <ConversationList
                     conversations={conversations}
                     selectedId={selectedId}
@@ -95,6 +108,7 @@ export default function ChatPage(){
                         otherUser={selected.isGroup ? null : selected.otherUser}
                         isOnline={!selected.isGroup && onlineUsers.has(selected.otherUser?.id)}
                         otherLastRead={selected.isGroup ? null : selected.otherUser?.lastReadMessageId}
+                        isGroup={selected.isGroup}
                     />
                 ):(
                     <p style={{padding:12}}>Bir sohbet seç</p>

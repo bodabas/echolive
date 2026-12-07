@@ -1,4 +1,4 @@
-import {createContext, useContext, useState} from "react";
+import {createContext, useContext, useState, useEffect} from "react";
 import client from "../api/client.js";
 
 const AuthContext = createContext(null);
@@ -9,6 +9,17 @@ export function AuthProvider({children})
         const saved=localStorage.getItem('user');
         return saved ? JSON.parse(saved) : null;
     });
+
+    useEffect(() => {
+        function handleStorage(e) {
+            // Başka bir sekmede giriş/çıkış yapıldıysa bu sekmeyi yenile
+            if (e.key === 'token' || e.key === null) {
+                window.location.reload();
+            }
+        }
+        window.addEventListener('storage', handleStorage);
+        return () => window.removeEventListener('storage', handleStorage);
+    }, []);
 
     function saveSession(data){
         localStorage.setItem('token', data.token);

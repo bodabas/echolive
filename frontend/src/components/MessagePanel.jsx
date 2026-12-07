@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
 
-export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead}) {
+export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead, isGroup}) {
     const {user}=useAuth();
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
@@ -139,6 +139,9 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                         key={m.id}
                         className={'message'+(m.senderId===user.id ? ' mine' : '')}
                     >
+                        {isGroup && m.senderId !== user.id && (
+                            <div className="message-sender">{m.senderUsername}</div>
+                        )}
                         <div>{m.content}</div>
                         <div className="message-time">
                             {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
