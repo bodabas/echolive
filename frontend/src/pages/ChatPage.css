@@ -34,7 +34,7 @@
     background:#e8f0fe;
 }
 
-.conversation.preview{
+.conversation-preview{
     color: #777;
     font-size: 14px;
 }
@@ -102,4 +102,19 @@
 
 .search-result:hover{
     background: #f1f1f1;
+}
+
+.online-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    margin-right: 6px;
+}
+
+.chat-status {
+    font-size: 12px;
+    font-weight: normal;
+    color: #6b7280;
 }

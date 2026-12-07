@@ -1,4 +1,4 @@
-export default function ConversationList({conversations, selectedId, onSelect}){
+export default function ConversationList({conversations, selectedId, onSelect, onlineUsers}){
 
     if(conversations.length===0){
         return <p style={{padding:12}}>Henüz sohbet yok.</p>;
@@ -12,7 +12,7 @@ export default function ConversationList({conversations, selectedId, onSelect}){
                     className={'conversation-item'+(c.id===selectedId ? ' selected':'')} 
                     onClick={()=>onSelect(c.id)}
                 >
-                    <strong>{c.isGroup ? c.name : c.otherUser?.username}</strong>
+                    <strong>{c.isGroup ? c.name : c.otherUser?.username}{!c.isGroup && onlineUsers.has(c.otherUser?.id) && <span className="online-dot" />}</strong>
                     <div className="conversation-preview">
                         {c.lastMessage?.content ?? 'Henüz mesaj yok'}
                     </div>

@@ -13,6 +13,7 @@ export default function ChatPage(){
     const [conversations, setConversations]=useState([]);
     const [selectedId, setSelectedId]=useState(null);
     const [connection, setConnection] = useState(null);
+    const [onlineUsers, setOnlineUsers] = useState(new Set());
 
     function loadConversations(){
         client.get('/conversations').then((res)=>setConversations(res.data));
@@ -34,11 +35,30 @@ export default function ChatPage(){
             .withAutomaticReconnect()
             .build();
 
-        conn.on('ReceviveMessage',()=>loadConversations());
+        conn.on('ReceiveMessage',()=>loadConversations());
+
+        function refreshOnline(){
+            conn.invoke('GetOnlineContacts').then((ids)=>setOnlineUsers(new Set(ids)));
+        }
+
+        conn.on('UserOnline', (userId) => {
+            setOnlineUsers((prev) => new Set(prev).add(userId));
+        });
+
+        conn.on('UserOffline', ({userId}) => {
+            setOnlineUsers((prev) => {
+                const next = new Set(prev);
+                next.delete(userId);
+                return next;
+            });
+            loadConversations();
+        });
+
+        conn.onreconnected(refreshOnline);
 
         conn.start()
-            .then(()=>setConnection(conn))
-            .catch((err)=>console.error('SignalR baplantı hatası:',
+            .then(()=>{setConnection(conn); refreshOnline(); })
+            .catch((err)=>console.error('SignalR bağlantı hatası:',
     err));
 
         return()=>{conn.stop();};
@@ -58,6 +78,7 @@ export default function ChatPage(){
                     conversations={conversations}
                     selectedId={selectedId}
                     onSelect={setSelectedId}
+                    onlineUsers={onlineUsers}
                 />
             </aside>
 
@@ -69,6 +90,8 @@ export default function ChatPage(){
                         connection={connection}
                         title={selected.isGroup ? selected.name : selected.otherUser?.username}
                         onMessageSent={loadConversations}
+                        otherUser={selected.isGroup ? null : selected.otherUser}
+                        isOnline={!selected.isGroup && onlineUsers.has(selected.otherUser?.id)}
                     />
                 ):(
                     <p style={{padding:12}}>Bir sohbet seç</p>

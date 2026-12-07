@@ -82,7 +82,8 @@ public class ConversationsController : ControllerBase
                 OtherUser=c.Members.Where(m=>m.UserId!=myId).Select(m=>new{
                     m.User.Id,
                     m.User.Username,
-                    m.User.ProfileImage
+                    m.User.ProfileImage,
+                    m.User.LastSeen
                 }).FirstOrDefault(),
                 LastMessage=c.Messages.OrderByDescending(m=>m.Id).Select(m=>new{
                     m.Content,

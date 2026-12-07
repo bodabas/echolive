@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
 
-export default function MessagePanel({conversationId, title, onMessageSent, connection}){
+export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline}) {
     const {user}=useAuth();
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
@@ -54,7 +54,19 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
 
     return(
         <>
-            <div className="chat-header">{title}</div>
+            <div className="chat-header">
+                {title}
+                {otherUser && (
+                    <div className="chat-status">
+                        {isOnline
+                            ? 'çevrimiçi'
+                            : otherUser.lastSeen
+                                ? 'son görülme ' + new Date(otherUser.lastSeen).toLocaleString('tr-TR', {
+                                    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                                : ''}
+                    </div>
+                )}                
+            </div>
 
             <div className="messages">
                 {messages.map((m)=>(
