@@ -7,6 +7,9 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
     const bottomref=useRef(null);
+    const [typingUsers, setTypingUsers] = useState({});
+    const typingTimers = useRef({});
+    const lastTypingSent = useRef(0);
 
     useEffect(()=>{
         let ignore=false;
@@ -24,20 +27,53 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
         bottomref.current?.scrollIntoView();
     }, [messages]);
 
-    useEffect(()=>{
-        if(!connection) return;
+    useEffect(() => {
+        if (!connection) return;
 
-        function handleReceive(message){
-            if(message.conversationId!==conversationId){
-                return;
-            }
-            setMessages((prev)=>prev.some((m)=>m.id===message.id) ?
-    prev : [...prev, message]);
+        function clearTyping(userId) {
+            clearTimeout(typingTimers.current[userId]);
+            delete typingTimers.current[userId];
+            setTypingUsers((prev) => {
+                const next = { ...prev };
+                delete next[userId];
+                return next;
+            });
+        }
+
+        function handleReceive(message) {
+            if (message.conversationId !== conversationId) return;
+            setMessages((prev) => prev.some((m) => m.id === message.id) ? prev : [...prev, message]);
+            clearTyping(message.senderId);
+        }
+
+        function handleTyping({ conversationId: convId, userId, username }) {
+            if (convId !== conversationId) return;
+            setTypingUsers((prev) => ({ ...prev, [userId]: username }));
+            clearTimeout(typingTimers.current[userId]);
+            typingTimers.current[userId] = setTimeout(() => clearTyping(userId), 3000);
         }
 
         connection.on('ReceiveMessage', handleReceive);
-        return ()=>connection.off('ReceiveMessage', handleReceive);
-    }, [connection,conversationId]);
+        connection.on('UserTyping', handleTyping);
+
+        const timers = typingTimers.current;
+        return () => {
+            connection.off('ReceiveMessage', handleReceive);
+            connection.off('UserTyping', handleTyping);
+            Object.values(timers).forEach(clearTimeout);
+        };
+    }, [connection, conversationId]);
+
+    function handleTextChange(e) {
+        setText(e.target.value);
+        lastTypingSent.current = 0;
+
+        const now = Date.now();
+        if (connection && now - lastTypingSent.current > 2000) {
+            lastTypingSent.current = now;
+            connection.invoke('Typing', conversationId).catch(() => {});
+        }
+    }
 
     async function handleSend(e) {
         e.preventDefault();
@@ -51,21 +87,31 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
         onMessageSent?.();
     }
 
+    const typingNames = Object.values(typingUsers);
+    const typingText = typingNames.length === 0
+        ? ''
+        : otherUser
+            ? 'yazıyor…'
+            : typingNames.join(', ') + ' yazıyor…';
+
 
     return(
         <>
             <div className="chat-header">
-                {title}
-                {otherUser && (
-                    <div className="chat-status">
+                <div>{title}</div>
+                {typingText ? (<div className="chat-status typing">{typingText}</div>) : otherUser && (
+                    <div>
                         {isOnline
                             ? 'çevrimiçi'
                             : otherUser.lastSeen
-                                ? 'son görülme ' + new Date(otherUser.lastSeen).toLocaleString('tr-TR', {
-                                    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-                                : ''}
+                                ? 'son görülme '+ new Date(otherUser.lastSeen).toLocaleString('tr-TR',
+                                    {
+                                        day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
+                                    })
+                            
+                        :''}
                     </div>
-                )}                
+                )}               
             </div>
 
             <div className="messages">
@@ -91,7 +137,7 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                     type="text" 
                     placeholder="Mesaj yaz..."
                     value={text}
-                    onChange={(e)=>setText(e.target.value)}
+                    onChange={handleTextChange}
                 />
                 <button type="submit">Gönder</button>
             </form>

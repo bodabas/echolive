@@ -65,4 +65,26 @@ public class ChatHub:Hub
         var contacts=await GetContactIds(Context.User!.GetUserId());
         return contacts.Where(_presence.IsOnline).ToList();
     }
+
+    public async Task Typing(int conversationId)
+    {
+        var userId=Context.User!.GetUserId();
+
+        var memberIds=await _db.ConversationMembers
+            .Where(m=>m.ConversationId==conversationId)
+            .Select(m=>m.UserId)
+            .ToListAsync();
+
+        if(!memberIds.Contains(userId))
+            return;
+
+        var others=memberIds.Where(id=>id!=userId).Select(id=>id.ToString());
+
+        await Clients.Users(others).SendAsync("UserTyping", new
+        {
+            conversationId,
+            userId,
+            username=Context.User!.Identity!.Name
+        });
+    }
 }

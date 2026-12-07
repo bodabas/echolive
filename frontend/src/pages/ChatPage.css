@@ -118,3 +118,8 @@
     font-weight: normal;
     color: #6b7280;
 }
+
+.chat-status.typing {
+    color: #22c55e;
+    font-style: italic;
+}
