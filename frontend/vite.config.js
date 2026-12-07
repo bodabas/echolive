@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [react()],
   server:{
     proxy: {
-      '/api':'http://localhost:5122'
+      '/api':'http://localhost:5122',
+      '/hubs':{target:'http://localhost:5122', ws:true}
     }
   }
 })

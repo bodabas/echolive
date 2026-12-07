@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using EchoLive.Api.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
+using EchoLive.Api.Hubs;
 
 namespace EchoLive.Api.Controllers;
 
@@ -14,10 +16,12 @@ namespace EchoLive.Api.Controllers;
 public class ConversationsController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly IHubContext<ChatHub> _hub;
 
-    public ConversationsController(AppDbContext db)
+    public ConversationsController(AppDbContext db,IHubContext<ChatHub> hub)
     {
         _db = db;
+        _hub = hub;
     }
 
     [HttpPost("private")]
@@ -116,7 +120,7 @@ public class ConversationsController : ControllerBase
         _db.Messages.Add(message);
         await _db.SaveChangesAsync();
 
-        return Ok(new MessageDto
+        var dto=new MessageDto
         {
             Id=message.Id,
             ConversationId=message.ConversationId,
@@ -124,7 +128,16 @@ public class ConversationsController : ControllerBase
             SenderUsername=User.Identity!.Name!,
             Content=message.Content,
             CreatedAt=message.CreatedAt
-        });
+        };
+
+        var memberIds=await _db.ConversationMembers
+            .Where(m=>m.ConversationId==id) 
+            .Select(m=>m.UserId.ToString())
+            .ToListAsync();
+
+        await _hub.Clients.Users(memberIds).SendAsync("ReceiveMessage", dto);
+
+        return Ok(dto);
             
     }
 

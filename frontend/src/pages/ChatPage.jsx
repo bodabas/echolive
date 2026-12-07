@@ -5,11 +5,14 @@ import ConversationList from '../components/ConversationList';
 import './ChatPage.css';
 import MessagePanel from '../components/MessagePanel';
 import UserSearch from '../components/UserSearch';
+import * as signalR from '@microsoft/signalr';
+
 
 export default function ChatPage(){
     const {user, logout}=useAuth();
     const [conversations, setConversations]=useState([]);
     const [selectedId, setSelectedId]=useState(null);
+    const [connection, setConnection] = useState(null);
 
     function loadConversations(){
         client.get('/conversations').then((res)=>setConversations(res.data));
@@ -23,6 +26,23 @@ export default function ChatPage(){
     useEffect(()=>{
         loadConversations();
     }, []);
+
+    useEffect(()=>{
+        const conn = new signalR.HubConnectionBuilder()
+            .withUrl('/hubs/chat', {accessTokenFactory:()=>
+    localStorage.getItem('token')})
+            .withAutomaticReconnect()
+            .build();
+
+        conn.on('ReceviveMessage',()=>loadConversations());
+
+        conn.start()
+            .then(()=>setConnection(conn))
+            .catch((err)=>console.error('SignalR baplantı hatası:',
+    err));
+
+        return()=>{conn.stop();};
+    },[]);
 
     const selected=conversations.find((c)=>c.id===selectedId);
 
@@ -46,6 +66,7 @@ export default function ChatPage(){
                     <MessagePanel
                         key={selected.id}
                         conversationId={selected.id}
+                        connection={connection}
                         title={selected.isGroup ? selected.name : selected.otherUser?.username}
                         onMessageSent={loadConversations}
                     />

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
 
-export default function MessagePanel({conversationId, title, onMessageSent}){
+export default function MessagePanel({conversationId, title, onMessageSent, connection}){
     const {user}=useAuth();
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
@@ -24,6 +24,21 @@ export default function MessagePanel({conversationId, title, onMessageSent}){
         bottomref.current?.scrollIntoView();
     }, [messages]);
 
+    useEffect(()=>{
+        if(!connection) return;
+
+        function handleReceive(message){
+            if(message.conversationId!==conversationId){
+                return;
+            }
+            setMessages((prev)=>prev.some((m)=>m.id===message.id) ?
+    prev : [...prev, message]);
+        }
+
+        connection.on('ReceiveMessage', handleReceive);
+        return ()=>connection.off('ReceiveMessage', handleReceive);
+    }, [connection,conversationId]);
+
     async function handleSend(e) {
         e.preventDefault();
         const content=text.trim();
@@ -31,7 +46,7 @@ export default function MessagePanel({conversationId, title, onMessageSent}){
 
         const res=await client.post(`/conversations/${conversationId}/messages`,{content});
 
-        setMessages((prev)=>[...prev, res.data]);
+        setMessages((prev) => prev.some((m) => m.id === res.data.id) ? prev : [...prev, res.data]);
         setText('');
         onMessageSent?.();
     }
