@@ -200,3 +200,36 @@
     color: #2563eb;
     margin-bottom: 2px;
 }
+
+.chat-header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.group-members {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    background: #fafafa;
+    max-height: 40%;
+    overflow-y: auto;
+}
+
+.member-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.member-row em {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.leave-button {
+    align-self: flex-start;
+    color: #dc2626;
+}

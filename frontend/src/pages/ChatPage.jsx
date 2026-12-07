@@ -40,6 +40,7 @@ export default function ChatPage(){
         conn.on('ReceiveMessage',()=>loadConversations());
         conn.on('MessagesRead', () => loadConversations());
         conn.on('ConversationCreated', () => loadConversations());
+        conn.on('MembersChanged', () => loadConversations());
 
 
         function refreshOnline(){
@@ -109,6 +110,7 @@ export default function ChatPage(){
                         isOnline={!selected.isGroup && onlineUsers.has(selected.otherUser?.id)}
                         otherLastRead={selected.isGroup ? null : selected.otherUser?.lastReadMessageId}
                         isGroup={selected.isGroup}
+                        memberCount={selected.memberCount}
                     />
                 ):(
                     <p style={{padding:12}}>Bir sohbet seç</p>

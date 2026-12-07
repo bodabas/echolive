@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
+import GroupMembers from './GroupMembers';
 
-export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead, isGroup}) {
+export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead, isGroup, memberCount}) {
     const {user}=useAuth();
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
@@ -12,6 +13,7 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     const lastTypingSent = useRef(0);
     const [otherReadId, setOtherReadId] = useState(otherLastRead ?? 0);
     const lastMarked = useRef(0);
+    const [showMembers, setShowMembers] = useState(false);
 
     useEffect(()=>{
         let ignore=false;
@@ -117,21 +119,34 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     return(
         <>
             <div className="chat-header">
-                <div>{title}</div>
-                {typingText ? (<div className="chat-status typing">{typingText}</div>) : otherUser && (
-                    <div>
+                <div className="chat-header-top">
+                    <div>{title}</div>
+                    {isGroup && (
+                        <button onClick={() => setShowMembers((s) => !s)}>
+                            {showMembers ? 'Kapat' : 'Üyeler'}
+                        </button>
+                    )}
+                </div>
+
+                {typingText ? (
+                    <div className="chat-status typing">{typingText}</div>
+                ) : isGroup ? (
+                    <div className="chat-status">{memberCount} üye</div>
+                ) : otherUser && (
+                    <div className="chat-status">
                         {isOnline
                             ? 'çevrimiçi'
                             : otherUser.lastSeen
-                                ? 'son görülme '+ new Date(otherUser.lastSeen).toLocaleString('tr-TR',
-                                    {
-                                        day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
-                                    })
-                            
-                        :''}
+                                ? 'son görülme ' + new Date(otherUser.lastSeen).toLocaleString('tr-TR', {
+                                    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                                : ''}
                     </div>
-                )}               
+                )}
             </div>
+
+            {isGroup && showMembers && (
+                <GroupMembers conversationId={conversationId} connection={connection} />
+            )}
 
             <div className="messages">
                 {messages.map((m)=>(

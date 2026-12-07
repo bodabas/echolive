@@ -119,6 +119,7 @@ public class ConversationsController : ControllerBase
                 c.Name,
                 c.CreatedAt,
                 IsGroup=c.Type==ConversationType.Group,
+                MemberCount = c.Members.Count(),
                 OtherUser=c.Members.Where(m=>m.UserId!=myId).Select(m=>new{
                     m.User.Id,
                     m.User.Username,
@@ -149,6 +150,27 @@ public class ConversationsController : ControllerBase
     private Task<bool> IsMember(int conversationId, int userId)
     {
         return _db.ConversationMembers.AnyAsync(m=>m.ConversationId==conversationId && m.UserId==userId);
+    }
+
+    private Task<ConversationMember?> GetMyMembership(int conversationId, int userId)
+    {
+        return _db.ConversationMembers
+            .Include(m => m.Conversation)
+            .FirstOrDefaultAsync(m => m.ConversationId == conversationId && m.UserId == userId);
+    }
+
+    // Gruptaki herkese (ve gerekirse çıkarılan kişiye) "üyeler değişti" bilgisi
+    private async Task NotifyMembersChanged(int conversationId, params int[] extraUserIds)
+    {
+        var ids = await _db.ConversationMembers
+            .Where(m => m.ConversationId == conversationId)
+            .Select(m => m.UserId)
+            .ToListAsync();
+
+        ids.AddRange(extraUserIds);
+
+        await _hub.Clients.Users(ids.Distinct().Select(i => i.ToString()))
+            .SendAsync("MembersChanged", conversationId);
     }
 
     [HttpPost("{id}/messages")]
@@ -261,6 +283,115 @@ public class ConversationsController : ControllerBase
             });
         }
 
+        return NoContent();
+    }
+
+    [HttpGet("{id}/members")]
+    public async Task<IActionResult> GetMembers(int id)
+    {
+        var myId = User.GetUserId();
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        var members = await _db.ConversationMembers
+            .Where(m => m.ConversationId == id)
+            .OrderBy(m => m.JoinedAt)
+            .Select(m => new
+            {
+                m.User.Id,
+                m.User.Username,
+                IsAdmin = m.Role == MemberRole.Admin
+            })
+            .ToListAsync();
+
+        return Ok(members);
+    }
+
+    [HttpPost("{id}/members")]
+    public async Task<IActionResult> AddMember(int id, AddMemberRequest request)
+    {
+        var myId = User.GetUserId();
+        var me = await GetMyMembership(id, myId);
+
+        if (me == null)
+            return Forbid();
+        if (me.Conversation.Type != ConversationType.Group)
+            return BadRequest("Birebir sohbete üye eklenemez.");
+        if (me.Role != MemberRole.Admin)
+            return Forbid();
+
+        if (!await _db.Users.AnyAsync(u => u.Id == request.UserId && u.IsActive))
+            return NotFound();
+        if (await IsMember(id, request.UserId))
+            return BadRequest("Bu kişi zaten grupta.");
+
+        var count = await _db.ConversationMembers.CountAsync(m => m.ConversationId == id);
+        if (count >= 50)
+            return BadRequest("Grup dolu.");
+
+        // Eski mesajlar yeni üyeye okunmamış görünmesin
+        var lastMessageId = await _db.Messages
+            .Where(m => m.ConversationId == id)
+            .MaxAsync(m => (long?)m.Id);
+
+        _db.ConversationMembers.Add(new ConversationMember
+        {
+            ConversationId = id,
+            UserId = request.UserId,
+            Role = MemberRole.Member,
+            LastReadMessageId = lastMessageId
+        });
+        await _db.SaveChangesAsync();
+
+        await NotifyMembersChanged(id);
+        return NoContent();
+    }
+
+    [HttpDelete("{id}/members/{userId}")]
+    public async Task<IActionResult> RemoveMember(int id, int userId)
+    {
+        var myId = User.GetUserId();
+        var me = await GetMyMembership(id, myId);
+
+        if (me == null)
+            return Forbid();
+        if (me.Conversation.Type != ConversationType.Group)
+            return BadRequest("Birebir sohbetten çıkılamaz.");
+
+        var leaving = userId == myId;
+        if (!leaving && me.Role != MemberRole.Admin)
+            return Forbid();
+
+        var target = leaving
+            ? me
+            : await _db.ConversationMembers
+                .FirstOrDefaultAsync(m => m.ConversationId == id && m.UserId == userId);
+        if (target == null)
+            return NotFound();
+
+        _db.ConversationMembers.Remove(target);
+
+        // Giden son yöneticiyse en eski üyeyi yönetici yap
+        if (target.Role == MemberRole.Admin)
+        {
+            var hasOtherAdmin = await _db.ConversationMembers.AnyAsync(m =>
+                m.ConversationId == id && m.UserId != target.UserId && m.Role == MemberRole.Admin);
+
+            if (!hasOtherAdmin)
+            {
+                var next = await _db.ConversationMembers
+                    .Where(m => m.ConversationId == id && m.UserId != target.UserId)
+                    .OrderBy(m => m.JoinedAt)
+                    .FirstOrDefaultAsync();
+
+                if (next != null)
+                    next.Role = MemberRole.Admin;
+            }
+        }
+
+        await _db.SaveChangesAsync();
+
+        await NotifyMembersChanged(id, userId); // çıkarılan kişi de haberdar olsun
         return NoContent();
     }
 
