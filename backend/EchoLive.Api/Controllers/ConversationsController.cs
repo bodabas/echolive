@@ -67,6 +67,46 @@ public class ConversationsController : ControllerBase
             
     }
 
+    [HttpPost("group")]
+    public async Task<IActionResult> CreateGroup(CreateGroupRequest request)
+    {
+        var myId = User.GetUserId();
+
+        var name = request.Name.Trim();
+        if (name.Length == 0)
+            return BadRequest("Grup adı boş olamaz.");
+
+        var otherIds = request.UserIds.Where(id => id != myId).Distinct().ToList();
+        if (otherIds.Count == 0)
+            return BadRequest("En az bir üye seçmelisin.");
+        if (otherIds.Count > 49)
+            return BadRequest("Bir grupta en fazla 50 kişi olabilir.");
+
+        // Seçilen kullanıcıların hepsi gerçekten var ve aktif mi?
+        var validCount = await _db.Users.CountAsync(u => otherIds.Contains(u.Id) && u.IsActive);
+        if (validCount != otherIds.Count)
+            return BadRequest("Geçersiz kullanıcı seçildi.");
+
+        var conversation = new Conversation
+        {
+            Type = ConversationType.Group,
+            Name = name,
+            CreatedById = myId
+        };
+
+        conversation.Members.Add(new ConversationMember { UserId = myId, Role = MemberRole.Admin });
+        foreach (var id in otherIds)
+            conversation.Members.Add(new ConversationMember { UserId = id, Role = MemberRole.Member });
+
+        _db.Conversations.Add(conversation);
+        await _db.SaveChangesAsync();
+
+        var memberIds = conversation.Members.Select(m => m.UserId.ToString()).ToList();
+        await _hub.Clients.Users(memberIds).SendAsync("ConversationCreated", conversation.Id);
+
+        return Ok(new { conversation.Id });
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetMine()
     {
