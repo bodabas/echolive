@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
 
-export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline}) {
+export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead}) {
     const {user}=useAuth();
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
@@ -10,6 +10,8 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     const [typingUsers, setTypingUsers] = useState({});
     const typingTimers = useRef({});
     const lastTypingSent = useRef(0);
+    const [otherReadId, setOtherReadId] = useState(otherLastRead ?? 0);
+    const lastMarked = useRef(0);
 
     useEffect(()=>{
         let ignore=false;
@@ -26,6 +28,16 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     useEffect(()=>{
         bottomref.current?.scrollIntoView();
     }, [messages]);
+
+    useEffect(() => {
+        if (messages.length === 0) return;
+        const lastId = messages[messages.length - 1].id;
+        if (lastId <= lastMarked.current) return;
+
+        lastMarked.current = lastId;
+        client.post(`/conversations/${conversationId}/read`, { messageId: lastId })
+            .catch(() => {});
+    }, [messages, conversationId]);
 
     useEffect(() => {
         if (!connection) return;
@@ -53,16 +65,23 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
             typingTimers.current[userId] = setTimeout(() => clearTyping(userId), 3000);
         }
 
+        function handleRead({ conversationId: convId, userId, lastReadMessageId }) {
+            if (convId !== conversationId || userId === user.id) return;
+            setOtherReadId((prev) => Math.max(prev, lastReadMessageId));
+        }
+
         connection.on('ReceiveMessage', handleReceive);
         connection.on('UserTyping', handleTyping);
+        connection.on('MessagesRead', handleRead);
 
         const timers = typingTimers.current;
         return () => {
             connection.off('ReceiveMessage', handleReceive);
             connection.off('UserTyping', handleTyping);
+            connection.off('MessagesRead', handleRead);
             Object.values(timers).forEach(clearTimeout);
         };
-    }, [connection, conversationId]);
+    }, [connection, conversationId, user.id]);
 
     function handleTextChange(e) {
         setText(e.target.value);
@@ -123,9 +142,14 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                         <div>{m.content}</div>
                         <div className="message-time">
                             {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
-                                hour:'2-digit',
-                                minute:'2-digit',
+                                hour: '2-digit',
+                                minute: '2-digit',
                             })}
+                            {m.senderId === user.id && otherUser && (
+                                <span className={'ticks' + (m.id <= otherReadId ? ' read' : '')}>
+                                    {m.id <= otherReadId ? ' ✓✓' : ' ✓'}
+                                </span>
+                            )}
                         </div>
                     </div>
                 ))}

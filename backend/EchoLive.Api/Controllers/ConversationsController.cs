@@ -83,13 +83,22 @@ public class ConversationsController : ControllerBase
                     m.User.Id,
                     m.User.Username,
                     m.User.ProfileImage,
-                    m.User.LastSeen
+                    m.User.LastSeen,
+                    m.LastReadMessageId
                 }).FirstOrDefault(),
                 LastMessage=c.Messages.OrderByDescending(m=>m.Id).Select(m=>new{
                     m.Content,
                     m.CreatedAt,
                     m.SenderId
-                }).FirstOrDefault()
+                }).FirstOrDefault(),
+                UnreadCount=c.Messages.Count(msg=>
+                    msg.SenderId!=myId 
+                    && msg.DeletedAt==null 
+                    && msg.Id>(c.Members
+                        .Where(m=>m.UserId==myId)
+                        .Select(m=>m.LastReadMessageId)
+                        .FirstOrDefault() ?? 0))
+                    
                 
             })
             .ToListAsync();
@@ -175,6 +184,44 @@ public class ConversationsController : ControllerBase
 
             messages.Reverse();
             return Ok(messages);
+    }
+
+    [HttpPost("{id}/read")]
+    public async Task<IActionResult> MarkRead(int id, MarkReadRequest request)
+    {
+        var myId = User.GetUserId();
+
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        // Mesaj gerçekten bu sohbete ait mi?
+        var messageExists = await _db.Messages
+            .AnyAsync(m => m.Id == request.MessageId && m.ConversationId == id);
+        if (!messageExists)
+            return BadRequest();
+
+        // Sadece ileri doğru güncelle (eski bir id gelirse değiştirme)
+        var updated = await _db.ConversationMembers
+            .Where(m => m.ConversationId == id && m.UserId == myId
+                && (m.LastReadMessageId == null || m.LastReadMessageId < request.MessageId))
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.LastReadMessageId, request.MessageId));
+
+        if (updated > 0)
+        {
+            var memberIds = await _db.ConversationMembers
+                .Where(m => m.ConversationId == id)
+                .Select(m => m.UserId.ToString())
+                .ToListAsync();
+
+            await _hub.Clients.Users(memberIds).SendAsync("MessagesRead", new
+            {
+                conversationId = id,
+                userId = myId,
+                lastReadMessageId = request.MessageId
+            });
+        }
+
+        return NoContent();
     }
 
     

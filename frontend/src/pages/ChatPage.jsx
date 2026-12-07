@@ -31,11 +31,13 @@ export default function ChatPage(){
     useEffect(()=>{
         const conn = new signalR.HubConnectionBuilder()
             .withUrl('/hubs/chat', {accessTokenFactory:()=>
-    localStorage.getItem('token')})
+                localStorage.getItem('token')})
             .withAutomaticReconnect()
             .build();
 
         conn.on('ReceiveMessage',()=>loadConversations());
+        conn.on('MessagesRead', () => loadConversations());
+
 
         function refreshOnline(){
             conn.invoke('GetOnlineContacts').then((ids)=>setOnlineUsers(new Set(ids)));
@@ -92,6 +94,7 @@ export default function ChatPage(){
                         onMessageSent={loadConversations}
                         otherUser={selected.isGroup ? null : selected.otherUser}
                         isOnline={!selected.isGroup && onlineUsers.has(selected.otherUser?.id)}
+                        otherLastRead={selected.isGroup ? null : selected.otherUser?.lastReadMessageId}
                     />
                 ):(
                     <p style={{padding:12}}>Bir sohbet seç</p>
