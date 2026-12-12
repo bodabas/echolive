@@ -87,7 +87,6 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
 
     function handleTextChange(e) {
         setText(e.target.value);
-        lastTypingSent.current = 0;
 
         const now = Date.now();
         if (connection && now - lastTypingSent.current > 2000) {
