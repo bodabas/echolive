@@ -16,8 +16,12 @@ export default function UserSearch({onConversationStarted}) {
             .then((res)=>setResults(res.data));
         }, 300);
 
+        
+
         return()=>clearTimeout(timer);
     }, [query]);
+
+    const visibleResults=query.trim().length>=2?results:[];
 
     async function handleSelect(userId){
         const res=await client.post('/conversations/private',{userId});
@@ -34,7 +38,7 @@ export default function UserSearch({onConversationStarted}) {
                 value={query}
                 onChange={(e)=>setQuery(e.target.value)} 
             />
-            {results.map((u)=>(
+            {visibleResults.map((u)=>(
                 <div key={u.id} className="search-result" onClick={()=>handleSelect(u.id)}>
                     {u.username}
                 </div>

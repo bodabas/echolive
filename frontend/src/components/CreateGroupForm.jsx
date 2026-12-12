@@ -17,8 +17,12 @@ export default function CreateGroupForm({ onCreated, onCancel }) {
                 .then((res) => setResults(res.data));
         }, 300);
 
+        
+
         return () => clearTimeout(timer);
     }, [query]);
+
+    const visibleResults=query.trim().length>=2?results:[];
 
     function addUser(u) {
         if (!selected.some((s) => s.id === u.id)) {
@@ -62,7 +66,7 @@ export default function CreateGroupForm({ onCreated, onCancel }) {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
             />
-            {results.map((u) => (
+            {visibleResults.map((u) => (
                 <div key={u.id} className="search-result" onClick={() => addUser(u)}>
                     {u.username}
                 </div>

@@ -39,8 +39,12 @@ export default function GroupMembers({ conversationId, connection }) {
                 .then((res) => setResults(res.data));
         }, 300);
 
+        
+
         return () => clearTimeout(timer);
     }, [query]);
+
+    const visibleResults=query.trim().length>=2?results:[];
 
     const amAdmin = members.some((m) => m.id === user.id && m.isAdmin);
 
@@ -93,7 +97,7 @@ export default function GroupMembers({ conversationId, connection }) {
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                     />
-                    {results
+                    {visibleResults
                         .filter((u) => !members.some((m) => m.id === u.id))
                         .map((u) => (
                             <div key={u.id} className="search-result" onClick={() => addMember(u)}>
