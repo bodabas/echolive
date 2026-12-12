@@ -26,7 +26,8 @@ export default function LoginPage(){
     }
 
     return(
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="auth-form">
+            <div className="auth-brand">EchoLive</div>
             <h1>Giriş Yap</h1>
 
             <input

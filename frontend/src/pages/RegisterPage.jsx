@@ -26,7 +26,8 @@ export default function RegisterPage(){
     }
 
     return(
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} className="auth-form">
+            <div className="auth-brand">EchoLive</div>
             <h1>Kayıt Ol</h1>
 
             <input
