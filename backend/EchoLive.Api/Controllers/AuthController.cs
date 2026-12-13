@@ -79,7 +79,8 @@ public class AuthController : ControllerBase
             Token=_tokenService.CreateToken(user),
             UserId=user.Id,
             Username=user.Username,
-            Role=user.Role
+            Role=user.Role,
+            ProfileImage=user.ProfileImage
         });
     }
 }
