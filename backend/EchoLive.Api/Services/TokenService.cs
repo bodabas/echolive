@@ -23,14 +23,14 @@ namespace EchoLive.Api.Services
                 new Claim(ClaimTypes.Name, user.Username),
                 new Claim(ClaimTypes.Role, user.Role)
             };
-            
-            var key= new SymmetricSecurityKey(
+
+            var key = new SymmetricSecurityKey(
                 Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!)
             );
 
             var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-            var token= new JwtSecurityToken(
+            var token = new JwtSecurityToken(
                 issuer: _configuration["Jwt:Issuer"],
                 audience: _configuration["Jwt:Audience"],
                 claims: claims,
@@ -39,7 +39,7 @@ namespace EchoLive.Api.Services
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
-            
+
         }
     }
 }

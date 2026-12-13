@@ -61,7 +61,7 @@ public class UsersController : ControllerBase
 
         var myId = User.GetUserId();
 
-        var escaped = search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+        var escaped = search.Trim().EscapeLike();
 
         var users = await _db.Users
             .Where(u => u.Id != myId && u.IsActive && EF.Functions.ILike(u.Username, $"%{escaped}%", "\\"))

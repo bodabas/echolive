@@ -7,6 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 using EchoLive.Api.Hubs;
 using EchoLive.Api.Extensions;
 using System.Text.Json.Serialization;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,6 +19,7 @@ builder.Services.AddControllers()
 builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton<PresenceTracker>();
+builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddOpenApi();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")));
@@ -36,26 +38,38 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!))
         };
 
-        options.Events=new JwtBearerEvents
+        options.Events = new JwtBearerEvents
         {
             OnMessageReceived = context =>
             {
-                var accessToken=context.Request.Query["access_token"];
-                var path=context.HttpContext.Request.Path;
-                if(!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
                 {
-                    context.Token=accessToken;
+                    context.Token = accessToken;
                 }
                 return Task.CompletedTask;
             },
-            OnTokenValidated=async context =>
+            OnTokenValidated = async context =>
             {
-                var db=context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
-                var userId=context.Principal!.GetUserId();
-                var active=await db.Users.AnyAsync(u=>u.Id==userId && u.IsActive);
-                if(!active)
+                var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var userId = context.Principal!.GetUserId();
+                var tokenRole = context.Principal!.FindFirstValue(ClaimTypes.Role);
+
+                var user = await db.Users
+                    .Where(u => u.Id == userId)
+                    .Select(u => new { u.IsActive, u.Role })
+                    .FirstOrDefaultAsync();
+
+                if (user == null || !user.IsActive)
                 {
                     context.Fail("Hesap devre dışı.");
+                    return;
+                }
+
+                if (user.Role != tokenRole)
+                {
+                    context.Fail("Rol değişti, yeniden giriş gerekli.");
                 }
             }
         };

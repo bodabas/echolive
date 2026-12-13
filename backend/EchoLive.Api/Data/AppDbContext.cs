@@ -18,12 +18,12 @@ namespace EchoLive.Api.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
 
-            modelBuilder.Entity<User>().HasIndex(u=> u.Username).IsUnique();
-            modelBuilder.Entity<User>().HasIndex(u=> u.Email).IsUnique();
+            modelBuilder.Entity<User>().HasIndex(u => u.Username).IsUnique();
+            modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
             modelBuilder.Entity<ConversationMember>()
                 .HasKey(m => new { m.ConversationId, m.UserId });
             modelBuilder.Entity<Message>()
-                .HasIndex(m=> new{ m.ConversationId, m.Id });
+                .HasIndex(m => new { m.ConversationId, m.Id });
 
         }
     }

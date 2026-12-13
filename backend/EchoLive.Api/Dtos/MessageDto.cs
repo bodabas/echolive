@@ -11,8 +11,8 @@ namespace EchoLive.Api.Dtos
         public string SenderUsername { get; set; }
         public string? Content { get; set; }
         public DateTime CreatedAt { get; set; }
-        public DateTime? EditedAt {get;set;}
-        public bool IsDeleted {get;set;}
+        public DateTime? EditedAt { get; set; }
+        public bool IsDeleted { get; set; }
         public MessageType Type { get; set; }
         public string? FileName { get; set; }
         public long? FileSize { get; set; }

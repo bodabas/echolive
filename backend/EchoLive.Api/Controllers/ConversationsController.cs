@@ -36,7 +36,7 @@ public class ConversationsController : ControllerBase
         [".zip"] = MessageType.File
     };
 
-    public ConversationsController(AppDbContext db,IHubContext<ChatHub> hub,IWebHostEnvironment env)
+    public ConversationsController(AppDbContext db, IHubContext<ChatHub> hub, IWebHostEnvironment env)
     {
         _db = db;
         _hub = hub;
@@ -53,37 +53,37 @@ public class ConversationsController : ControllerBase
             return BadRequest("Kendinle sohbet başlatamazsın.");
         }
 
-        var otherExists = await _db.Users.AnyAsync(u=>u.Id==request.UserId && u.IsActive);
+        var otherExists = await _db.Users.AnyAsync(u => u.Id == request.UserId && u.IsActive);
 
         if (!otherExists)
         {
             return NotFound();
         }
 
-        var existing=await _db.Conversations
-            .Where(c=>c.Type==ConversationType.Private 
-            && c.Members.Any(m=>m.UserId==myId)
-            && c.Members.Any(m=>m.UserId==request.UserId))
+        var existing = await _db.Conversations
+            .Where(c => c.Type == ConversationType.Private
+            && c.Members.Any(m => m.UserId == myId)
+            && c.Members.Any(m => m.UserId == request.UserId))
             .FirstOrDefaultAsync();
-        
-        if(existing!=null)
+
+        if (existing != null)
         {
-            return Ok(new {existing.Id});
+            return Ok(new { existing.Id });
         }
 
-        var conversation=new Conversation
+        var conversation = new Conversation
         {
-            Type=ConversationType.Private,
-            CreatedById=myId
+            Type = ConversationType.Private,
+            CreatedById = myId
         };
-        conversation.Members.Add(new ConversationMember{UserId=myId});
-        conversation.Members.Add(new ConversationMember{UserId=request.UserId});
+        conversation.Members.Add(new ConversationMember { UserId = myId });
+        conversation.Members.Add(new ConversationMember { UserId = request.UserId });
 
         _db.Conversations.Add(conversation);
         await _db.SaveChangesAsync();
 
-        return Ok(new {conversation.Id});
-            
+        return Ok(new { conversation.Id });
+
     }
 
     [HttpPost("group")]
@@ -131,22 +131,25 @@ public class ConversationsController : ControllerBase
     {
         var myId = User.GetUserId();
 
-        var conversations=await _db.Conversations
-            .Where(c=>c.Members.Any(m=>m.UserId==myId))
-            .Select(c=>new{
+        var conversations = await _db.Conversations
+            .Where(c => c.Members.Any(m => m.UserId == myId))
+            .Select(c => new
+            {
                 c.Id,
                 c.Name,
                 c.CreatedAt,
-                IsGroup=c.Type==ConversationType.Group,
+                IsGroup = c.Type == ConversationType.Group,
                 MemberCount = c.Members.Count(),
-                OtherUser=c.Members.Where(m=>m.UserId!=myId).Select(m=>new{
+                OtherUser = c.Members.Where(m => m.UserId != myId).Select(m => new
+                {
                     m.User.Id,
                     m.User.Username,
                     m.User.ProfileImage,
                     m.User.LastSeen,
                     m.LastReadMessageId
                 }).FirstOrDefault(),
-                LastMessage=c.Messages.OrderByDescending(m=>m.Id).Select(m=>new{
+                LastMessage = c.Messages.OrderByDescending(m => m.Id).Select(m => new
+                {
                     Content = m.DeletedAt == null ? m.Content : null,
                     m.CreatedAt,
                     m.SenderId,
@@ -154,24 +157,24 @@ public class ConversationsController : ControllerBase
                     m.Type,
                     m.FileName,
                 }).FirstOrDefault(),
-                UnreadCount=c.Messages.Count(msg=>
-                    msg.SenderId!=myId 
-                    && msg.DeletedAt==null 
-                    && msg.Id>(c.Members
-                        .Where(m=>m.UserId==myId)
-                        .Select(m=>m.LastReadMessageId)
+                UnreadCount = c.Messages.Count(msg =>
+                    msg.SenderId != myId
+                    && msg.DeletedAt == null
+                    && msg.Id > (c.Members
+                        .Where(m => m.UserId == myId)
+                        .Select(m => m.LastReadMessageId)
                         .FirstOrDefault() ?? 0))
-                    
-                
+
+
             })
             .ToListAsync();
 
-        return Ok(conversations.OrderByDescending(c=>c.LastMessage?.CreatedAt ?? c.CreatedAt));
+        return Ok(conversations.OrderByDescending(c => c.LastMessage?.CreatedAt ?? c.CreatedAt));
     }
 
     private Task<bool> IsMember(int conversationId, int userId)
     {
-        return _db.ConversationMembers.AnyAsync(m=>m.ConversationId==conversationId && m.UserId==userId);
+        return _db.ConversationMembers.AnyAsync(m => m.ConversationId == conversationId && m.UserId == userId);
     }
 
     private Task<ConversationMember?> GetMyMembership(int conversationId, int userId)
@@ -231,41 +234,41 @@ public class ConversationsController : ControllerBase
     [HttpPost("{id}/messages")]
     public async Task<IActionResult> SendMessage(int id, SendMessageRequest request)
     {
-        var myId=User.GetUserId();
+        var myId = User.GetUserId();
 
-        if(!await IsMember(id, myId))
+        if (!await IsMember(id, myId))
             return Forbid();
-        
+
         var message = new Message
         {
-            ConversationId=id,
-            SenderId=myId,
-            Content=request.Content.Trim(),
-            Type=MessageType.Text
+            ConversationId = id,
+            SenderId = myId,
+            Content = request.Content.Trim(),
+            Type = MessageType.Text
         };
 
         _db.Messages.Add(message);
         await _db.SaveChangesAsync();
 
-        var dto=new MessageDto
+        var dto = new MessageDto
         {
-            Id=message.Id,
-            ConversationId=message.ConversationId,
-            SenderId=message.SenderId,
-            SenderUsername=User.Identity!.Name!,
-            Content=message.Content,
-            CreatedAt=message.CreatedAt
+            Id = message.Id,
+            ConversationId = message.ConversationId,
+            SenderId = message.SenderId,
+            SenderUsername = User.Identity!.Name!,
+            Content = message.Content,
+            CreatedAt = message.CreatedAt
         };
 
-        var memberIds=await _db.ConversationMembers
-            .Where(m=>m.ConversationId==id) 
-            .Select(m=>m.UserId.ToString())
+        var memberIds = await _db.ConversationMembers
+            .Where(m => m.ConversationId == id)
+            .Select(m => m.UserId.ToString())
             .ToListAsync();
 
         await _hub.Clients.Users(memberIds).SendAsync("ReceiveMessage", dto);
 
         return Ok(dto);
-            
+
     }
 
     [HttpPost("{id}/files")]
@@ -336,41 +339,41 @@ public class ConversationsController : ControllerBase
     }
 
     [HttpGet("{id}/messages")]
-    public async Task<IActionResult> GetMessages(int id, [FromQuery] long? before, [FromQuery] int limit=30)
+    public async Task<IActionResult> GetMessages(int id, [FromQuery] long? before, [FromQuery] int limit = 30)
     {
-        var myId=User.GetUserId();
+        var myId = User.GetUserId();
 
-        if(!await IsMember(id, myId))
+        if (!await IsMember(id, myId))
             return Forbid();
 
-        limit=Math.Clamp(limit, 1, 100);
+        limit = Math.Clamp(limit, 1, 100);
 
-        var query=_db.Messages.Where(m=>m.ConversationId==id);
+        var query = _db.Messages.Where(m => m.ConversationId == id);
 
-        if(before != null)
-            query=query.Where(m=>m.Id<before);
+        if (before != null)
+            query = query.Where(m => m.Id < before);
 
-        var messages=await query
-            .OrderByDescending(m=>m.Id)
+        var messages = await query
+            .OrderByDescending(m => m.Id)
             .Take(limit)
-            .Select(m=>new MessageDto
+            .Select(m => new MessageDto
             {
-                Id=m.Id,
-                ConversationId=m.ConversationId,
-                SenderId=m.SenderId,
-                SenderUsername=m.Sender.Username,
-                Content=m.DeletedAt==null ? m.Content:null,
-                CreatedAt=m.CreatedAt,
-                EditedAt=m.EditedAt,
-                IsDeleted=m.DeletedAt!=null,
-                Type=m.Type,
-                FileName=m.FileName,
-                FileSize=m.FileSize
+                Id = m.Id,
+                ConversationId = m.ConversationId,
+                SenderId = m.SenderId,
+                SenderUsername = m.Sender.Username,
+                Content = m.DeletedAt == null ? m.Content : null,
+                CreatedAt = m.CreatedAt,
+                EditedAt = m.EditedAt,
+                IsDeleted = m.DeletedAt != null,
+                Type = m.Type,
+                FileName = m.FileName,
+                FileSize = m.FileSize
             })
             .ToListAsync();
 
-            messages.Reverse();
-            return Ok(messages);
+        messages.Reverse();
+        return Ok(messages);
     }
 
     [HttpGet("{id}/messages/search")]
@@ -385,7 +388,7 @@ public class ConversationsController : ControllerBase
         if (term.Length < 2)
             return BadRequest("En az 2 karakter girin.");
 
-        var escaped = term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+        var escaped = term.EscapeLike();
 
         var messages = await _db.Messages
             .Include(m => m.Sender)
@@ -596,6 +599,6 @@ public class ConversationsController : ControllerBase
         return NoContent();
     }
 
-    
-    
+
+
 }

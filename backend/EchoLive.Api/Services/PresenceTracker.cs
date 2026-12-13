@@ -2,34 +2,34 @@ namespace EchoLive.Api.Services;
 
 public class PresenceTracker
 {
-    private readonly Dictionary<int, int> _connections=new();
-    private readonly object _lock=new();
+    private readonly Dictionary<int, int> _connections = new();
+    private readonly object _lock = new();
 
     public bool UserConnected(int userId)
     {
-        lock(_lock)
+        lock (_lock)
         {
             _connections.TryGetValue(userId, out var count);
-            _connections[userId]=count+1;
-            return count==0;        
+            _connections[userId] = count + 1;
+            return count == 0;
         }
     }
 
     public bool UserDisconnected(int userId)
     {
-        lock(_lock)
+        lock (_lock)
         {
-            if(!_connections.TryGetValue(userId, out var count))
+            if (!_connections.TryGetValue(userId, out var count))
                 return false;
 
-            if(count<=1)
+            if (count <= 1)
             {
                 _connections.Remove(userId);
                 return true;
             }
             else
             {
-                _connections[userId]=count-1;
+                _connections[userId] = count - 1;
                 return false;
             }
         }
@@ -37,9 +37,17 @@ public class PresenceTracker
 
     public bool IsOnline(int userId)
     {
-        lock(_lock)
+        lock (_lock)
         {
             return _connections.ContainsKey(userId);
+        }
+    }
+
+    public int OnlineCount()
+    {
+        lock (_lock)
+        {
+            return _connections.Count;
         }
     }
 }

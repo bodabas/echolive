@@ -14,7 +14,7 @@ public class AuthController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly TokenService _tokenService;
-    private readonly PasswordHasher<User> _hasher=new();
+    private readonly PasswordHasher<User> _hasher = new();
 
     public AuthController(AppDbContext db, TokenService tokenService)
     {
@@ -25,46 +25,46 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request)
     {
-        var exists=await _db.Users.AnyAsync(u=>
-            u.Email==request.Email || u.Username==request.Username);
+        var exists = await _db.Users.AnyAsync(u =>
+            u.Email == request.Email || u.Username == request.Username);
 
-        if(exists)
+        if (exists)
         {
             return Conflict("Bu e-posta veya kullanıcı adı zaten kullanılıyor.");
         }
 
-        var user=new User
+        var user = new User
         {
-            Username=request.Username,
-            Email=request.Email
+            Username = request.Username,
+            Email = request.Email
         };
-        user.PasswordHash=_hasher.HashPassword(user, request.Password);
+        user.PasswordHash = _hasher.HashPassword(user, request.Password);
 
         _db.Users.Add(user);
         await _db.SaveChangesAsync();
 
         return Ok(new AuthResponse
         {
-            Token=_tokenService.CreateToken(user),
-            UserId=user.Id,
-            Username=user.Username,
-            Role=user.Role
+            Token = _tokenService.CreateToken(user),
+            UserId = user.Id,
+            Username = user.Username,
+            Role = user.Role
         });
     }
 
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request)
     {
-        var user=await _db.Users.FirstOrDefaultAsync(u=>u.Email==request.Email);
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
 
-        if(user==null)
+        if (user == null)
         {
             return Unauthorized("Geçersiz e-posta veya şifre.");
         }
 
-        var result=_hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
+        var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, request.Password);
 
-        if(result==PasswordVerificationResult.Failed)
+        if (result == PasswordVerificationResult.Failed)
         {
             return Unauthorized("Geçersiz e-posta veya şifre.");
         }
@@ -76,11 +76,11 @@ public class AuthController : ControllerBase
 
         return Ok(new AuthResponse
         {
-            Token=_tokenService.CreateToken(user),
-            UserId=user.Id,
-            Username=user.Username,
-            Role=user.Role,
-            ProfileImage=user.ProfileImage
+            Token = _tokenService.CreateToken(user),
+            UserId = user.Id,
+            Username = user.Username,
+            Role = user.Role,
+            ProfileImage = user.ProfileImage
         });
     }
 }

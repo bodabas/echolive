@@ -7,11 +7,12 @@ import MessagePanel from "../components/MessagePanel";
 import UserSearch from "../components/UserSearch";
 import * as signalR from "@microsoft/signalr";
 import CreateGroupForm from "../components/CreateGroupForm";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
 
 export default function ChatPage() {
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [connection, setConnection] = useState(null);
@@ -44,6 +45,10 @@ export default function ChatPage() {
     conn.on("ConversationCreated", () => loadConversations());
     conn.on("MembersChanged", () => loadConversations());
     conn.on("MessageUpdated", () => loadConversations());
+    conn.on("AccountDisabled", () => {
+      alert("Hesabın yönetici tarafından devre dışı bırakıldı.");
+      logout();
+    });
 
     function refreshOnline() {
       conn
@@ -95,6 +100,9 @@ export default function ChatPage() {
             <strong>{user.username}</strong>
           </Link>
           <div>
+            {user.role === "Admin" && (
+              <button onClick={() => navigate("/admin")}>Yönetim</button>
+            )}
             <button onClick={() => setShowGroupForm(true)}>Yeni grup</button>
             <button onClick={logout}>Çıkış</button>
           </div>
