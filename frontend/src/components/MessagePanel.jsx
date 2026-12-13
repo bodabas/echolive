@@ -16,6 +16,8 @@ export default function MessagePanel({
   otherLastRead,
   isGroup,
   memberCount,
+  onCall,
+  callBusy,
 }) {
   const { user } = useAuth();
   const [messages, setMessages] = useState([]);
@@ -227,6 +229,24 @@ export default function MessagePanel({
             <div>{title}</div>
           </div>
           <div className="header-buttons">
+            {onCall && (
+              <>
+                <button
+                  onClick={() => onCall(false)}
+                  disabled={callBusy}
+                  title="Sesli arama"
+                >
+                  📞
+                </button>
+                <button
+                  onClick={() => onCall(true)}
+                  disabled={callBusy}
+                  title="Görüntülü arama"
+                >
+                  🎥
+                </button>
+              </>
+            )}
             <button onClick={() => setShowSearch((s) => !s)}>
               {showSearch ? "Kapat" : "Ara"}
             </button>

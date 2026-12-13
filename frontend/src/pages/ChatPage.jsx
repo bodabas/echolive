@@ -9,6 +9,8 @@ import * as signalR from "@microsoft/signalr";
 import CreateGroupForm from "../components/CreateGroupForm";
 import { Link, useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
+import useCall from "../hooks/useCall";
+import CallWindow from "../components/CallWindow";
 
 export default function ChatPage() {
   const { user, logout } = useAuth();
@@ -16,6 +18,7 @@ export default function ChatPage() {
   const [conversations, setConversations] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [connection, setConnection] = useState(null);
+  const call = useCall(connection);
   const [onlineUsers, setOnlineUsers] = useState(new Set());
   const [showGroupForm, setShowGroupForm] = useState(false);
 
@@ -145,11 +148,23 @@ export default function ChatPage() {
             }
             isGroup={selected.isGroup}
             memberCount={selected.memberCount}
+            onCall={
+              selected.isGroup
+                ? null
+                : (video) =>
+                    call.startCall(
+                      selected.id,
+                      selected.otherUser?.username,
+                      video,
+                    )
+            }
+            callBusy={call.status !== "idle"}
           />
         ) : (
           <p style={{ padding: 12 }}>Bir sohbet seç</p>
         )}
       </main>
+      <CallWindow call={call} />
     </div>
   );
 }
