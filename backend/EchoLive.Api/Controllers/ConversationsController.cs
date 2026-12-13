@@ -279,6 +279,32 @@ public class ConversationsController : ControllerBase
             return Ok(messages);
     }
 
+    [HttpGet("{id}/messages/search")]
+    public async Task<IActionResult> SearchMessages(int id, [FromQuery] string? q)
+    {
+        var myId = User.GetUserId();
+
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        var term = (q ?? "").Trim();
+        if (term.Length < 2)
+            return BadRequest("En az 2 karakter girin.");
+
+        var escaped = term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+        var messages = await _db.Messages
+            .Include(m => m.Sender)
+            .Where(m => m.ConversationId == id
+                && m.DeletedAt == null
+                && EF.Functions.ILike(m.Content!, $"%{escaped}%", "\\"))
+            .OrderByDescending(m => m.Id)
+            .Take(50)
+            .ToListAsync();
+
+        return Ok(messages.Select(ToDto));
+    }
+
     [HttpPut("{id}/messages/{messageId}")]
     public async Task<IActionResult> EditMessage(int id, long messageId, SendMessageRequest request)
     {

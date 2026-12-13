@@ -266,3 +266,38 @@
     background: #e8f0fe;
     font-size: 13px;
 }
+
+.header-buttons {
+    display: flex;
+    gap: 6px;
+}
+
+.message-search {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px;
+    border-bottom: 1px solid #ddd;
+    background: #fafafa;
+    max-height: 40%;
+    overflow-y: auto;
+}
+
+.search-hit {
+    padding: 6px 8px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.search-hit-meta {
+    font-size: 11px;
+    color: #6b7280;
+    margin-bottom: 2px;
+}
+
+.search-empty {
+    font-size: 13px;
+    color: #6b7280;
+}

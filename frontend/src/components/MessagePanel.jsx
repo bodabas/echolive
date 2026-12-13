@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
 import GroupMembers from './GroupMembers';
+import MessageSearch from './MessageSearch';
 
 export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead, isGroup, memberCount}) {
     const {user}=useAuth();
@@ -14,7 +15,9 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     const [otherReadId, setOtherReadId] = useState(otherLastRead ?? 0);
     const lastMarked = useRef(0);
     const [showMembers, setShowMembers] = useState(false);
+    const [showSearch, setShowSearch] = useState(false);
     const [editingId, setEditingId] = useState(null);
+    
 
     useEffect(()=>{
         let ignore=false;
@@ -152,11 +155,17 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
             <div className="chat-header">
                 <div className="chat-header-top">
                     <div>{title}</div>
-                    {isGroup && (
-                        <button onClick={() => setShowMembers((s) => !s)}>
-                            {showMembers ? 'Kapat' : 'Üyeler'}
+                    <div>
+                        <button onClick={() => setShowSearch((s) => !s)}>
+                            {showSearch ? 'Kapat' : 'Ara'}
                         </button>
-                    )}
+                        {isGroup && (
+                            <button onClick={() => setShowMembers((s) => !s)}>
+                                {showMembers ? 'Kapat' : 'Üyeler'}
+                            </button>
+                        )}
+                    </div>
+                    
                 </div>
 
                 {typingText ? (
@@ -178,6 +187,8 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
             {isGroup && showMembers && (
                 <GroupMembers conversationId={conversationId} connection={connection} />
             )}
+
+            {showSearch && <MessageSearch conversationId={conversationId} />}
 
             <div className="messages">
                 {messages.map((m)=>(
