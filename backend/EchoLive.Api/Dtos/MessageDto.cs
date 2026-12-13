@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using EchoLive.Api.Models;
 
 namespace EchoLive.Api.Dtos
 {
@@ -12,5 +13,8 @@ namespace EchoLive.Api.Dtos
         public DateTime CreatedAt { get; set; }
         public DateTime? EditedAt {get;set;}
         public bool IsDeleted {get;set;}
+        public MessageType Type { get; set; }
+        public string? FileName { get; set; }
+        public long? FileSize { get; set; }
     }
 }

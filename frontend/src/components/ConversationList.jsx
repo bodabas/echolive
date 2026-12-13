@@ -1,3 +1,11 @@
+function preview(last) {
+    if (!last) return 'Henüz mesaj yok';
+    if (last.isDeleted) return 'Bu mesaj silindi';
+    if (last.type === 'Image') return '📷 Fotoğraf';
+    if (last.type === 'File') return '📎 ' + last.fileName;
+    return last.content;
+}
+
 export default function ConversationList({conversations, selectedId, onSelect, onlineUsers}){
 
     if(conversations.length===0){
@@ -17,7 +25,7 @@ export default function ConversationList({conversations, selectedId, onSelect, o
                         <span className="unread-badge">{c.unreadCount}</span>
                     )}
                     <div className="conversation-preview">
-                        {c.lastMessage?.isDeleted ? 'Bu mesaj silindi' : (c.lastMessage?.content ?? 'Henüz mesaj yok')}
+                        {preview(c.lastMessage)}
                     </div>
                 </div>
             ))}

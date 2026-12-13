@@ -3,12 +3,14 @@ import { useAuth } from "../context/AuthContext";
 import client from "../api/client";
 import GroupMembers from './GroupMembers';
 import MessageSearch from './MessageSearch';
+import FileMessage from './FileMessage';
 
 export default function MessagePanel({conversationId, title, onMessageSent, connection, otherUser, isOnline, otherLastRead, isGroup, memberCount}) {
     const {user}=useAuth();
     const [messages, setMessages]=useState([]);
     const [text, setText]=useState('');
     const bottomref=useRef(null);
+    const fileInput = useRef(null);
     const [typingUsers, setTypingUsers] = useState({});
     const typingTimers = useRef({});
     const lastTypingSent = useRef(0);
@@ -142,6 +144,27 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
         setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, isDeleted: true, content: null } : x)));
     }
 
+    async function handleFileChange(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+        alert('Dosya en fazla 10 MB olabilir.');
+        return;
+    }
+
+    const form = new FormData();
+    form.append('file', file);
+
+    try {
+        const res = await client.post(`/conversations/${conversationId}/files`, form);
+        setMessages((prev) => prev.some((m) => m.id === res.data.id) ? prev : [...prev, res.data]);
+        onMessageSent?.();
+    } catch (err) {
+        alert(typeof err.response?.data === 'string' ? err.response.data : 'Dosya gönderilemedi.');
+    }
+}
+
     const typingNames = Object.values(typingUsers);
     const typingText = typingNames.length === 0
         ? ''
@@ -155,7 +178,7 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
             <div className="chat-header">
                 <div className="chat-header-top">
                     <div>{title}</div>
-                    <div>
+                    <div className="header-buttons">
                         <button onClick={() => setShowSearch((s) => !s)}>
                             {showSearch ? 'Kapat' : 'Ara'}
                         </button>
@@ -200,8 +223,10 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                             <div className="message-sender">{m.senderUsername}</div>
                         )}
                         {m.isDeleted
-                            ?<div className="message-deleted">Bu mesaj silindi</div>
-                            :<div>{m.content}</div>
+                            ? <div className="message-deleted">Bu mesaj silindi</div>
+                            : m.type === 'Text'
+                                ? <div>{m.content}</div>
+                                : <FileMessage message={m} onLoad={() => bottomref.current?.scrollIntoView()} />
                         }
                         <div className="message-time">
                             {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
@@ -217,7 +242,7 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                         </div>
                         {m.senderId === user.id && !m.isDeleted && (
                             <div className="message-actions">
-                                <button type="button" onClick={() => startEdit(m)}>Düzenle</button>
+                                {m.type==='Text' && (<button type="button" onClick={() => startEdit(m)}>Düzenle</button>)}
                                 <button type="button" onClick={() => handleDelete(m)}>Sil</button>
                             </div>
                         )}
@@ -232,6 +257,21 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                 </div>
             )}    
             <form className="message-form" onSubmit={handleSend}>
+                <input
+                    type="file"
+                    ref={fileInput}
+                    onChange={handleFileChange}
+                    hidden
+                    accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.docx,.xlsx,.pptx,.zip"
+                />
+                <button
+                    type="button"
+                    className="attach-button"
+                    onClick={() => fileInput.current.click()}
+                    disabled={!!editingId}
+                >
+                    📎
+                </button>
                 <input 
                     type="text" 
                     placeholder="Mesaj yaz..."

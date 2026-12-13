@@ -301,3 +301,27 @@
     font-size: 13px;
     color: #6b7280;
 }
+
+.message-image {
+    display: block;
+    max-width: 240px;
+    max-height: 240px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.message-file {
+    padding: 6px 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: white;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.attach-button {
+    padding: 0 10px;
+    font-size: 18px;
+    background: transparent;
+    border: none;
+}

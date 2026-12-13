@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.StaticFiles;
 using EchoLive.Api.Data;
 using EchoLive.Api.Dtos;
 using EchoLive.Api.Models;
@@ -17,11 +18,29 @@ public class ConversationsController : ControllerBase
 {
     private readonly AppDbContext _db;
     private readonly IHubContext<ChatHub> _hub;
+    private readonly IWebHostEnvironment _env;
+    private const long MaxFileSize = 10 * 1024 * 1024;
 
-    public ConversationsController(AppDbContext db,IHubContext<ChatHub> hub)
+    private static readonly Dictionary<string, MessageType> AllowedExtensions = new()
+    {
+        [".jpg"] = MessageType.Image,
+        [".jpeg"] = MessageType.Image,
+        [".png"] = MessageType.Image,
+        [".gif"] = MessageType.Image,
+        [".webp"] = MessageType.Image,
+        [".pdf"] = MessageType.File,
+        [".txt"] = MessageType.File,
+        [".docx"] = MessageType.File,
+        [".xlsx"] = MessageType.File,
+        [".pptx"] = MessageType.File,
+        [".zip"] = MessageType.File
+    };
+
+    public ConversationsController(AppDbContext db,IHubContext<ChatHub> hub,IWebHostEnvironment env)
     {
         _db = db;
         _hub = hub;
+        _env = env;
     }
 
     [HttpPost("private")]
@@ -131,7 +150,9 @@ public class ConversationsController : ControllerBase
                     Content = m.DeletedAt == null ? m.Content : null,
                     m.CreatedAt,
                     m.SenderId,
-                    IsDeleted = m.DeletedAt != null
+                    IsDeleted = m.DeletedAt != null,
+                    m.Type,
+                    m.FileName,
                 }).FirstOrDefault(),
                 UnreadCount=c.Messages.Count(msg=>
                     msg.SenderId!=myId 
@@ -193,7 +214,10 @@ public class ConversationsController : ControllerBase
             Content = m.DeletedAt == null ? m.Content : null,
             CreatedAt = m.CreatedAt,
             EditedAt = m.EditedAt,
-            IsDeleted = m.DeletedAt != null
+            IsDeleted = m.DeletedAt != null,
+            Type = m.Type,
+            FileName = m.FileName,
+            FileSize = m.FileSize
         };
     }
 
@@ -244,6 +268,73 @@ public class ConversationsController : ControllerBase
             
     }
 
+    [HttpPost("{id}/files")]
+    [RequestSizeLimit(MaxFileSize + 1024 * 1024)]
+    public async Task<IActionResult> UploadFile(int id, IFormFile file)
+    {
+        var myId = User.GetUserId();
+
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        if (file == null || file.Length == 0)
+            return BadRequest("Dosya seçilmedi.");
+        if (file.Length > MaxFileSize)
+            return BadRequest("Dosya en fazla 10 MB olabilir.");
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!AllowedExtensions.TryGetValue(extension, out var type))
+            return BadRequest("Bu dosya türüne izin verilmiyor.");
+
+        var storedName = Guid.NewGuid().ToString("N") + extension;
+        var folder = Path.Combine(_env.ContentRootPath, "uploads");
+        Directory.CreateDirectory(folder);
+
+        await using (var stream = System.IO.File.Create(Path.Combine(folder, storedName)))
+        {
+            await file.CopyToAsync(stream);
+        }
+
+        var message = new Message
+        {
+            ConversationId = id,
+            SenderId = myId,
+            Type = type,
+            FileName = Path.GetFileName(file.FileName),
+            StoredFileName = storedName,
+            FileSize = file.Length
+        };
+
+        _db.Messages.Add(message);
+        await _db.SaveChangesAsync();
+        await _db.Entry(message).Reference(m => m.Sender).LoadAsync();
+
+        var dto = ToDto(message);
+        await _hub.Clients.Users(await GetMemberIdStrings(id)).SendAsync("ReceiveMessage", dto);
+        return Ok(dto);
+    }
+
+    [HttpGet("{id}/messages/{messageId}/file")]
+    public async Task<IActionResult> GetFile(int id, long messageId)
+    {
+        var myId = User.GetUserId();
+
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        var message = await _db.Messages
+            .FirstOrDefaultAsync(m => m.Id == messageId && m.ConversationId == id);
+        if (message == null || message.StoredFileName == null || message.DeletedAt != null)
+            return NotFound();
+
+        var path = Path.Combine(_env.ContentRootPath, "uploads", message.StoredFileName);
+        if (!System.IO.File.Exists(path))
+            return NotFound();
+
+        new FileExtensionContentTypeProvider().TryGetContentType(path, out var contentType);
+        return PhysicalFile(path, contentType ?? "application/octet-stream", message.FileName);
+    }
+
     [HttpGet("{id}/messages")]
     public async Task<IActionResult> GetMessages(int id, [FromQuery] long? before, [FromQuery] int limit=30)
     {
@@ -271,7 +362,10 @@ public class ConversationsController : ControllerBase
                 Content=m.DeletedAt==null ? m.Content:null,
                 CreatedAt=m.CreatedAt,
                 EditedAt=m.EditedAt,
-                IsDeleted=m.DeletedAt!=null
+                IsDeleted=m.DeletedAt!=null,
+                Type=m.Type,
+                FileName=m.FileName,
+                FileSize=m.FileSize
             })
             .ToListAsync();
 
@@ -320,6 +414,8 @@ public class ConversationsController : ControllerBase
             return Forbid();
         if (message.DeletedAt != null)
             return BadRequest("Silinmiş mesaj düzenlenemez.");
+        if (message.Type != MessageType.Text)
+            return BadRequest("Dosya mesajı düzenlenemez.");
 
         message.Content = request.Content.Trim();
         message.EditedAt = DateTime.UtcNow;
