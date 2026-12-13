@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using EchoLive.Api.Hubs;
+using EchoLive.Api.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                     context.Token=accessToken;
                 }
                 return Task.CompletedTask;
+            },
+            OnTokenValidated=async context =>
+            {
+                var db=context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                var userId=context.Principal!.GetUserId();
+                var active=await db.Users.AnyAsync(u=>u.Id==userId && u.IsActive);
+                if(!active)
+                {
+                    context.Fail("Hesap devre dışı.");
+                }
             }
         };
     });

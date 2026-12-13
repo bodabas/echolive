@@ -47,7 +47,8 @@ public class AuthController : ControllerBase
         {
             Token=_tokenService.CreateToken(user),
             UserId=user.Id,
-            Username=user.Username
+            Username=user.Username,
+            Role=user.Role
         });
     }
 
@@ -68,11 +69,17 @@ public class AuthController : ControllerBase
             return Unauthorized("Geçersiz e-posta veya şifre.");
         }
 
+        if (!user.IsActive)
+        {
+            return StatusCode(403, "Hesabınız devre dışı bırakılmış.");
+        }
+
         return Ok(new AuthResponse
         {
             Token=_tokenService.CreateToken(user),
             UserId=user.Id,
-            Username=user.Username
+            Username=user.Username,
+            Role=user.Role
         });
     }
 }

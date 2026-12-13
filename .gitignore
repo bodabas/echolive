@@ -484,3 +484,4 @@ $RECYCLE.BIN/
 .env
 node_modules/
 .vscode/
+docs/

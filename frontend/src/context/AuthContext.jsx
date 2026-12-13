@@ -23,7 +23,7 @@ export function AuthProvider({children})
 
     function saveSession(data){
         localStorage.setItem('token', data.token);
-        const u={id: data.userId, username: data.username};
+        const u={id: data.userId, username: data.username, role: data.role};
         localStorage.setItem('user', JSON.stringify(u));
         setUser(u);
     }
