@@ -41,6 +41,7 @@ export default function ChatPage(){
         conn.on('MessagesRead', () => loadConversations());
         conn.on('ConversationCreated', () => loadConversations());
         conn.on('MembersChanged', () => loadConversations());
+        conn.on('MessageUpdated', () => loadConversations());
 
 
         function refreshOnline(){

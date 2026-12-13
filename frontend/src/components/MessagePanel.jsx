@@ -14,6 +14,7 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
     const [otherReadId, setOtherReadId] = useState(otherLastRead ?? 0);
     const lastMarked = useRef(0);
     const [showMembers, setShowMembers] = useState(false);
+    const [editingId, setEditingId] = useState(null);
 
     useEffect(()=>{
         let ignore=false;
@@ -72,15 +73,22 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
             setOtherReadId((prev) => Math.max(prev, lastReadMessageId));
         }
 
+        function handleUpdated(message) {
+            if (message.conversationId !== conversationId) return;
+            setMessages((prev) => prev.map((m) => (m.id === message.id ? message : m)));
+        }
+
         connection.on('ReceiveMessage', handleReceive);
         connection.on('UserTyping', handleTyping);
         connection.on('MessagesRead', handleRead);
+        connection.on('MessageUpdated', handleUpdated);
 
         const timers = typingTimers.current;
         return () => {
             connection.off('ReceiveMessage', handleReceive);
             connection.off('UserTyping', handleTyping);
             connection.off('MessagesRead', handleRead);
+            connection.off('MessageUpdated', handleUpdated);
             Object.values(timers).forEach(clearTimeout);
         };
     }, [connection, conversationId, user.id]);
@@ -100,11 +108,35 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
         const content=text.trim();
         if(!content) return;
 
+        if (editingId) {
+            const res = await client.put(`/conversations/${conversationId}/messages/${editingId}`, { content });
+            setMessages((prev) => prev.map((m) => (m.id === res.data.id ? res.data : m)));
+            setEditingId(null);
+            setText('');
+            return;
+        }
+
         const res=await client.post(`/conversations/${conversationId}/messages`,{content});
 
         setMessages((prev) => prev.some((m) => m.id === res.data.id) ? prev : [...prev, res.data]);
         setText('');
         onMessageSent?.();
+    }
+
+    function startEdit(m) {
+        setEditingId(m.id);
+        setText(m.content);
+    }
+
+    function cancelEdit() {
+        setEditingId(null);
+        setText('');
+    }
+
+    async function handleDelete(m) {
+        if (!window.confirm('Bu mesajı silmek istiyor musun?')) return;
+        await client.delete(`/conversations/${conversationId}/messages/${m.id}`);
+        setMessages((prev) => prev.map((x) => (x.id === m.id ? { ...x, isDeleted: true, content: null } : x)));
     }
 
     const typingNames = Object.values(typingUsers);
@@ -156,23 +188,38 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                         {isGroup && m.senderId !== user.id && (
                             <div className="message-sender">{m.senderUsername}</div>
                         )}
-                        <div>{m.content}</div>
+                        {m.isDeleted
+                            ?<div className="message-deleted">Bu mesaj silindi</div>
+                            :<div>{m.content}</div>
+                        }
                         <div className="message-time">
                             {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
                                 hour: '2-digit',
                                 minute: '2-digit',
                             })}
+                            {m.editedAt && !m.isDeleted && ' (düzenlendi)'}
                             {m.senderId === user.id && otherUser && (
                                 <span className={'ticks' + (m.id <= otherReadId ? ' read' : '')}>
                                     {m.id <= otherReadId ? ' ✓✓' : ' ✓'}
                                 </span>
                             )}
                         </div>
+                        {m.senderId === user.id && !m.isDeleted && (
+                            <div className="message-actions">
+                                <button type="button" onClick={() => startEdit(m)}>Düzenle</button>
+                                <button type="button" onClick={() => handleDelete(m)}>Sil</button>
+                            </div>
+                        )}
                     </div>
                 ))}
                 <div ref={bottomref}/>
             </div>
-
+            {editingId && (
+                <div className="edit-bar">
+                    Mesaj düzenleniyor
+                    <button type="button" onClick={cancelEdit}>İptal</button>
+                </div>
+            )}    
             <form className="message-form" onSubmit={handleSend}>
                 <input 
                     type="text" 
@@ -180,7 +227,7 @@ export default function MessagePanel({conversationId, title, onMessageSent, conn
                     value={text}
                     onChange={handleTextChange}
                 />
-                <button type="submit">Gönder</button>
+                <button type="submit">{editingId ? 'Kaydet' : 'Gönder'}</button>
             </form>
         </>
     );

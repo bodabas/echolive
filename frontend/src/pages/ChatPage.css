@@ -233,3 +233,36 @@
     align-self: flex-start;
     color: #dc2626;
 }
+
+.message-actions {
+    display: none;
+    gap: 4px;
+    justify-content: flex-end;
+    margin-top: 2px;
+}
+
+.message:hover .message-actions {
+    display: flex;
+}
+
+.message-actions button {
+    padding: 0 6px;
+    font-size: 11px;
+    border: none;
+    background: transparent;
+    color: #2563eb;
+}
+
+.message-deleted {
+    font-style: italic;
+    color: #6b7280;
+}
+
+.edit-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 12px;
+    background: #e8f0fe;
+    font-size: 13px;
+}

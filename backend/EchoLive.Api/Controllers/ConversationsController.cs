@@ -128,9 +128,10 @@ public class ConversationsController : ControllerBase
                     m.LastReadMessageId
                 }).FirstOrDefault(),
                 LastMessage=c.Messages.OrderByDescending(m=>m.Id).Select(m=>new{
-                    m.Content,
+                    Content = m.DeletedAt == null ? m.Content : null,
                     m.CreatedAt,
-                    m.SenderId
+                    m.SenderId,
+                    IsDeleted = m.DeletedAt != null
                 }).FirstOrDefault(),
                 UnreadCount=c.Messages.Count(msg=>
                     msg.SenderId!=myId 
@@ -171,6 +172,36 @@ public class ConversationsController : ControllerBase
 
         await _hub.Clients.Users(ids.Distinct().Select(i => i.ToString()))
             .SendAsync("MembersChanged", conversationId);
+    }
+
+    private Task<List<string>> GetMemberIdStrings(int conversationId)
+    {
+        return _db.ConversationMembers
+            .Where(m => m.ConversationId == conversationId)
+            .Select(m => m.UserId.ToString())
+            .ToListAsync();
+    }
+
+    private static MessageDto ToDto(Message m)
+    {
+        return new MessageDto
+        {
+            Id = m.Id,
+            ConversationId = m.ConversationId,
+            SenderId = m.SenderId,
+            SenderUsername = m.Sender.Username,
+            Content = m.DeletedAt == null ? m.Content : null,
+            CreatedAt = m.CreatedAt,
+            EditedAt = m.EditedAt,
+            IsDeleted = m.DeletedAt != null
+        };
+    }
+
+    private Task<Message?> FindMessage(int conversationId, long messageId)
+    {
+        return _db.Messages
+            .Include(m => m.Sender)
+            .FirstOrDefaultAsync(m => m.Id == messageId && m.ConversationId == conversationId);
     }
 
     [HttpPost("{id}/messages")]
@@ -246,6 +277,54 @@ public class ConversationsController : ControllerBase
 
             messages.Reverse();
             return Ok(messages);
+    }
+
+    [HttpPut("{id}/messages/{messageId}")]
+    public async Task<IActionResult> EditMessage(int id, long messageId, SendMessageRequest request)
+    {
+        var myId = User.GetUserId();
+
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        var message = await FindMessage(id, messageId);
+        if (message == null)
+            return NotFound();
+        if (message.SenderId != myId)
+            return Forbid();
+        if (message.DeletedAt != null)
+            return BadRequest("Silinmiş mesaj düzenlenemez.");
+
+        message.Content = request.Content.Trim();
+        message.EditedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var dto = ToDto(message);
+        await _hub.Clients.Users(await GetMemberIdStrings(id)).SendAsync("MessageUpdated", dto);
+        return Ok(dto);
+    }
+
+    [HttpDelete("{id}/messages/{messageId}")]
+    public async Task<IActionResult> DeleteMessage(int id, long messageId)
+    {
+        var myId = User.GetUserId();
+
+        if (!await IsMember(id, myId))
+            return Forbid();
+
+        var message = await FindMessage(id, messageId);
+        if (message == null)
+            return NotFound();
+        if (message.SenderId != myId)
+            return Forbid();
+        if (message.DeletedAt != null)
+            return NoContent();
+
+        message.DeletedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        await _hub.Clients.Users(await GetMemberIdStrings(id)).SendAsync("MessageUpdated", ToDto(message));
+        return NoContent();
     }
 
     [HttpPost("{id}/read")]

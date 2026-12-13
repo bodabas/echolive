@@ -17,7 +17,7 @@ export default function ConversationList({conversations, selectedId, onSelect, o
                         <span className="unread-badge">{c.unreadCount}</span>
                     )}
                     <div className="conversation-preview">
-                        {c.lastMessage?.content ?? 'Henüz mesaj yok'}
+                        {c.lastMessage?.isDeleted ? 'Bu mesaj silindi' : (c.lastMessage?.content ?? 'Henüz mesaj yok')}
                     </div>
                 </div>
             ))}
